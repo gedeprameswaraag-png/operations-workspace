@@ -1,43 +1,37 @@
 # AI-Powered Universal Operations Workspace
 
-A multi-tenant operations workspace designed to help organizations manage meetings, decisions, tasks, approvals, evidence, and operational workflows with AI assistance.
+A multi-tenant operations workspace for organizations to manage organization structure, employee accounts, meetings, minutes, AI-assisted draft tasks, human approvals, execution, evidence, blockers, calendar, and operational summaries.
 
-## Core Features
+## Project baseline
 
-- Organization and member management
-- Meetings and meeting minutes
-- AI-assisted task extraction
-- Human approval and task distribution
-- Task tracking, blockers, and evidence
-- Calendar and operational digest
+**The governing engineering baseline is Dokumen Induk Pengerjaan Tim v1.1 — Employee Account Management (31 December 2026).** Read it before implementing or changing a module.
 
-## Tech Stack
+- [Technical foundation](docs/architecture/foundation.md)
+- [Authentication and tenant-context API contract](docs/api/auth-and-tenant-context.md)
+- [ADR index](docs/decisions/README.md)
+- [ADR-001: Auth identity and employee provisioning](docs/decisions/ADR-001-auth-identity-and-employee-provisioning.md)
 
-### Frontend
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
+The handbook is the product/engineering source of truth. Technical ADRs record implementation choices and must not silently override it.
 
-### Backend
-- NestJS
-- PostgreSQL
-- Prisma ORM
-- Supabase Auth and Storage
-- Redis and BullMQ
+## Architecture
 
-### AI
-- OpenAI API
-- Audio transcription
+- **Web:** Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui and Lucide.
+- **API:** NestJS modular monolith, TypeScript, REST API.
+- **Database:** PostgreSQL through Prisma.
+- **Authentication:** Supabase Auth.
+- **Authorization:** NestJS RBAC and organization membership/tenant context.
+- **Files:** Supabase Storage with private buckets and short-lived signed URLs.
+- **AI:** OpenAI API through a backend orchestrator and allowlisted tools.
+- **Background jobs:** Redis + BullMQ when required.
 
-## Repository Structure
+The browser must not connect directly to PostgreSQL. The backend is the authority for business rules, permissions, tenant scope and official writes. AI creates recommendations/drafts; humans approve official changes.
 
-- `apps/web` — frontend application
-- `apps/api` — backend application
-- `packages/shared` — shared types and contracts
-- `docs/decisions` — technical decisions
-- `docs/api` — API documentation
+## Repository layout
+
+- `apps/web` — Next.js frontend.
+- `apps/api` — NestJS backend.
+- `packages/shared` — shared contracts/types when adopted by the team.
+- `docs` — architecture, decisions, API contracts and database documentation.
 
 ## Development
 
@@ -59,10 +53,15 @@ Run backend:
 pnpm dev:api
 ```
 
-## Development Principles
+## Non-negotiable engineering rules
 
-- Human approval is required for official AI-generated actions.
-- Every task should be traceable to its source.
-- Organization data must be isolated between tenants.
-- Backend authorization is mandatory.
-- Database schema changes require reviewed migrations.
+- No direct pushes to `main`; use feature branches and reviewed pull requests.
+- No secrets in Git, chat, screenshots or logs. Service-role and OpenAI keys are backend-only.
+- All private API requests verify identity and current active membership.
+- Never trust role or organization IDs supplied by the browser.
+- All tenant-owned queries are organization-scoped.
+- Schema changes require reviewed Prisma migrations.
+- Keep Auth identity, application user, organization membership, employee profile and position assignment separate.
+- Employee accounts are provisioned by authorized CEO/Admin; no employee self-registration.
+- Preserve employee/task/evidence/audit history on offboarding.
+- AI must not invent deadlines or bypass human approval.
