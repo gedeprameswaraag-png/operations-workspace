@@ -33,6 +33,13 @@ Keep these concepts separate:
 
 A position is a job title (for example, Cook or Cashier), never a system role.
 
+## Authentication paths
+
+- **CEO/Admin:** standard Supabase Auth email + password sign-in. A successful email/password login does not itself grant CEO/Admin authority; NestJS resolves role and active organization membership from PostgreSQL.
+- **Employee/Member:** username + system-issued temporary password. Employees do not self-register or create their initial password. The temporary password must be changed on first login.
+- Both paths produce Supabase-authenticated identities/sessions and are subject to the same backend JWT verification, membership, tenant-scope and permission checks.
+- NestJS provisions employee identities using the service-role key. The key is backend-only and never exposed to Next.js browser code.
+
 ## Request security pipeline
 
 Private API requests follow this order:
