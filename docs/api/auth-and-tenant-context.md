@@ -4,38 +4,44 @@ Status: Proposed baseline; finalize alongside ADR-001 and the permission matrix.
 
 Base path: `/api/v1`
 
-## Authentication
+## Authentication flows
 
-### POST /auth/login
+### CEO/Admin — standard email/password
 
-Authenticates an employee using their username and password.
+CEO and Admin sign in using their registered email address and password through the standard Supabase Auth email/password flow (using the approved Next.js SSR integration).
+
+The API does not trust a role asserted by the client. After validating the Supabase access token, NestJS loads the current organization membership and system role from PostgreSQL. Email sign-in does not automatically make an account CEO or Admin.
+
+### Employee/Member — username + temporary password
+
+Employees are provisioned by an authorized CEO/Admin. They do not self-register and do not choose an initial password.
+
+#### POST /auth/employee/login
 
 Request:
 ```json
 {
-  "username": "normalized-or-user-input",
+  "username": "employee-username",
   "password": "temporary-or-current-password"
 }
 ```
 
-Response contract (shape is provisional until SSR cookie strategy is proven):
-- Authenticated session is established through a secure session handoff.
-- Return only non-secret user/session metadata required by the client.
-- Never return the resolved Supabase email address.
-- Never log the password or access/refresh token.
+- NestJS normalizes the username and resolves the private Auth identity mapping.
+- The backend verifies the password through Supabase Auth without returning the mapped email to the browser.
+- The resolver is rate-limited and returns generic authentication failures.
+- The authenticated session is handed to the web application through the approved secure session strategy.
 
-Failure behavior:
-- Use a generic authentication failure response for unknown username and incorrect password.
-- Apply rate limiting and abuse controls.
-- Do not disclose account existence or membership state through resolver-specific messages.
+#### First-login password change
+
+If the employee account has a pending temporary-password change, the API must restrict the session to the password-change flow. Normal workspace endpoints remain unavailable until the password is changed successfully.
+
+#### POST /auth/employee/change-password
+
+Requires the authenticated employee session and a valid new password according to the project's password policy. On success, clear the must-change-password state and allow normal access, subject to active membership and permissions.
 
 ### POST /auth/logout
 
 Ends the current session and revokes/clears the relevant refresh/session credentials using the selected Supabase session strategy.
-
-### POST /auth/change-password
-
-Requires an authenticated session. Enforces the first-login password-change requirement and the project's password policy.
 
 ## Authenticated request context
 
@@ -45,7 +51,7 @@ An organization-scoped operation must use a selected organization identifier onl
 
 ## Organization membership
 
-The backend loads current membership state and system role from PostgreSQL on every private organization request. A valid token with no active membership is denied.
+The backend loads current membership state and system role from PostgreSQL on every private organization request. A valid token with no membership or an inactive membership is denied.
 
 Canonical roles:
 - `CEO`
@@ -71,6 +77,7 @@ The final shared API contract must define a stable error envelope, request/corre
 - Membership INVITED, SUSPENDED or LEFT.
 - Cross-tenant resource IDOR.
 - Role escalation through body/query parameters.
-- Username enumeration and brute-force attempts.
-- Temporary password change on first login.
+- Employee username enumeration and brute-force attempts.
+- Employee temporary password change required on first login.
+- CEO/Admin email/password sign-in does not imply role privilege.
 - Provisioning partial failure and reconciliation.
