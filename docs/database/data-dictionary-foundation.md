@@ -1,143 +1,86 @@
 # Database Foundation — Core Identity and Organization
 
-Status: **Proposed schema baseline — review required before migration**  
-Source: Project Handbook v1.1, sections 6, 7, 9.6 and decisions D-07, D-13 to D-16.
-
-This document covers only the foundation entities. It is not the complete MVP schema.
+Status: Proposed schema implemented in feature branch; pending validation.
+Source: Project Handbook v1.1 and owner decisions recorded 2026-12-31.
 
 ## Database conventions
+- PostgreSQL source of truth; Prisma 7 schema at apps/api/prisma/schema.prisma.
+- UUID primary keys; snake_case physical names; UTC timestamptz(6).
+- No passwords or password hashes in application tables.
+- Reviewed, version-controlled migrations only.
+- Tenant-owned relationships use composite foreign keys wherever possible.
+- Browser roles receive no direct table grants; NestJS is the trusted API boundary.
 
-- PostgreSQL is the source of truth.
-- UUID primary keys.
-- Physical table/column names use snake_case; Prisma models use PascalCase with `@map` / `@@map`.
-- Store timestamps as UTC `timestamptz`; Prisma uses `DateTime @db.Timestamptz(6)`.
-- Transactional tables have `created_at` and `updated_at` unless lifecycle/audit semantics require otherwise.
-- No password or password hash in application tables.
-- All schema changes require reviewed Prisma migrations.
-- Tenant-owned relations must be constrained and validated to prevent cross-organization references.
-
-## Core entities
+## Entities
 
 ### organizations
-
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| name | text | No | Display name |
-| slug | text | No | Unique normalized identifier |
-| timezone | text | No | IANA timezone |
-| status | OrganizationStatus | No | DRAFT, PENDING_APPROVAL, ACTIVE, SUSPENDED, ARCHIVED |
-| created_at / updated_at | timestamptz | No | UTC |
+- id UUID PK; name VARCHAR(160) required.
+- slug VARCHAR(80), globally unique, lowercase kebab-case.
+- timezone VARCHAR(64), defaults to Asia/Jakarta.
+- status: DRAFT, PENDING_APPROVAL, ACTIVE, SUSPENDED, ARCHIVED.
+- created_at and updated_at UTC timestamps.
 
 ### users
-
-Global application identity linked to Supabase Auth. Not an employee profile.
-
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| auth_provider_id | UUID | No | Unique Supabase Auth user ID |
-| username | text | Yes | Globally unique after normalization; required for employee username login |
-| email | text | Yes | Nullable; CEO/Admin use email sign-in |
-| full_name | text | No | User's display name |
-| avatar_path | text | Yes | Storage path, not public URL |
-| created_at / updated_at | timestamptz | No | UTC |
-
-**Review point:** username is nullable for identities that do not use employee username sign-in; when present it is globally unique. Enforce case-insensitive normalized uniqueness with a database constraint/index, not only application validation.
+Global identity linked to Supabase Auth; separate from employee profile.
+- id UUID PK; auth_provider_id UUID unique (Supabase Auth user ID).
+- username VARCHAR(32), required and globally unique for ALL users.
+- Username format: 3–32 characters, starts with a-z or 0-9, then a-z, 0-9, dot, underscore or hyphen.
+- email VARCHAR(320), nullable and unique when present; CEO/Admin use email sign-in.
+- full_name VARCHAR(160) required; avatar_path VARCHAR(512) nullable storage path.
+- created_at and updated_at UTC timestamps.
 
 ### organization_members
-
-Membership and authorization context per organization. One user can belong to multiple organizations (D-07).
-
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| organization_id | UUID | No | FK organizations |
-| user_id | UUID | No | FK users |
-| system_role | SystemRole | No | CEO, ADMIN, MEMBER |
-| status | MemberStatus | No | INVITED, ACTIVE, SUSPENDED, LEFT |
-| joined_at | timestamptz | Yes | UTC |
-| created_at / updated_at | timestamptz | No | UTC |
-
-Constraint: unique(organization_id, user_id).
+Membership and authorization context per organization. A user can belong to multiple organizations; multiple CEO members per organization are allowed.
+- id, organization_id, user_id UUIDs; organization and user FKs.
+- system_role: CEO, ADMIN, MEMBER.
+- status: INVITED, ACTIVE, SUSPENDED, LEFT (only lifecycle/access status; no duplicate employee employment status).
+- joined_at nullable; created_at and updated_at UTC timestamps.
+- Unique(organization_id, user_id).
 
 ### employee_profiles
-
-Organization-scoped personnel data; separate from Auth identity and membership.
-
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| organization_id | UUID | No | FK organizations |
-| member_id | UUID | No | FK organization_members; unique |
-| employee_number | text | No | Unique within organization |
-| full_name | text | No | Required |
-| date_of_birth | date | Yes | Optional; never persist calculated age |
-| phone | text | Yes | Optional |
-| contact_email | text | Yes | Optional |
-| joined_at | timestamptz | No | Employment start |
-| employment_status | text/enum | No | Exact allowed values require alignment with member lifecycle |
-| created_at / updated_at | timestamptz | No | UTC |
-
-Constraint: unique(organization_id, employee_number); unique(member_id). The FK should be organization-safe: employee profile organization must equal the organization of its member.
+Organization-scoped employee information, separate from Auth identity and membership.
+- id, organization_id, member_id UUIDs; composite FK ensures member belongs to same organization.
+- employee_number VARCHAR(40), unique within organization.
+- full_name VARCHAR(160) required; date_of_birth DATE nullable.
+- phone VARCHAR(32) nullable; contact_email VARCHAR(320) nullable; joined_at DATE required.
+- Unique(member_id) and unique(organization_id, employee_number).
+- No separate employment status; membership status is canonical.
 
 ### departments
-
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| organization_id | UUID | No | FK organizations |
-| name | text | No | Organization-scoped name |
-| description | text | Yes | Optional |
-| sort_order | integer | No | Default 0 |
-| status | text/enum | No | Canonical department status needs confirmation |
-| created_at / updated_at | timestamptz | No | UTC |
+- id UUID PK; organization_id UUID FK.
+- name VARCHAR(120), unique within organization; description nullable; sort_order integer default 0.
+- Draft status enum: ACTIVE, ARCHIVED.
 
 ### positions
-
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| organization_id | UUID | No | FK organizations |
-| department_id | UUID | Yes | FK departments in same organization |
-| name | text | No | Job position, not system role |
-| capacity | integer | Yes | Optional capacity |
-| status | text/enum | No | Canonical position status needs confirmation |
-| created_at / updated_at | timestamptz | No | UTC |
+- id UUID PK; organization_id UUID FK.
+- Optional department_id; composite FK prevents cross-organization department links.
+- name VARCHAR(120), unique within organization; optional description and non-negative capacity.
+- Draft status enum: ACTIVE, INACTIVE, ARCHIVED.
 
 ### position_assignments
+Historical link between organization member and position.
+- id, organization_id, member_id, position_id UUIDs.
+- Composite FKs ensure member and position belong to same organization.
+- start_at required; end_at nullable.
+- Draft status enum: ACTIVE, ENDED, CANCELLED.
+- ACTIVE means end_at IS NULL; ENDED/CANCELLED require end_at.
+- Partial unique index permits at most one ACTIVE assignment per member per organization.
+- Never overwrite old assignment rows when changing positions or offboarding.
 
-Historical member-to-position relation. Never overwrite previous assignment when a member changes position or leaves.
+## Canonical enums
+- OrganizationStatus: DRAFT, PENDING_APPROVAL, ACTIVE, SUSPENDED, ARCHIVED.
+- SystemRole: CEO, ADMIN, MEMBER.
+- MemberStatus: INVITED, ACTIVE, SUSPENDED, LEFT.
+- DepartmentStatus (draft): ACTIVE, ARCHIVED.
+- PositionStatus (draft): ACTIVE, INACTIVE, ARCHIVED.
+- PositionAssignmentStatus (draft): ACTIVE, ENDED, CANCELLED.
 
-| Column | Proposed type | Null | Rule |
-|---|---|---:|---|
-| id | UUID | No | PK |
-| organization_id | UUID | No | FK organizations |
-| position_id | UUID | No | FK positions in same organization |
-| member_id | UUID | No | FK organization_members in same organization |
-| start_at | timestamptz | No | Effective start |
-| end_at | timestamptz | Yes | Null while current |
-| status | text/enum | No | Canonical assignment status needs confirmation |
-| created_at / updated_at | timestamptz | No | UTC |
+## Cross-tenant integrity and access
+- Every tenant-owned relation is organization-scoped.
+- Composite FKs prevent positions, members, departments or employee profiles being linked across organizations.
+- All private API reads/writes also require backend membership and permission checks.
+- RLS is enabled on all seven tables and direct grants to anon/authenticated are revoked. Backend DB connection is the trusted access path.
+- Test FK-level cross-tenant rejection and NestJS authorization.
 
-## Canonical enums from the handbook
-
-- `SystemRole`: CEO, ADMIN, MEMBER
-- `MemberStatus`: INVITED, ACTIVE, SUSPENDED, LEFT
-- `OrganizationStatus`: DRAFT, PENDING_APPROVAL, ACTIVE, SUSPENDED, ARCHIVED
-
-Department, position, employment, and position-assignment status values are not fully specified in the handbook excerpt and must not be invented before review.
-
-## Cross-tenant integrity
-
-At minimum:
-- `organization_members`: unique(organization_id, user_id).
-- `employee_profiles`: unique(organization_id, employee_number); unique(member_id).
-- `positions.department_id` must reference a department in the same organization.
-- `position_assignments.position_id` and `member_id` must belong to the same organization as the assignment.
-- All organization-owned lookups must include organization scope.
-- Implement composite foreign keys where practical; otherwise enforce same-tenant relation in a transactional service and integration tests.
-
-## Explicitly not included yet
-
-No meetings, minutes, tasks, approvals, notifications, audit logs, or AI tables are introduced in this foundation slice. They will be added with their owning module contracts.
+## Out of scope
+Meetings, minutes, tasks, approvals, notifications, audit events and AI tables remain for their respective module contracts.

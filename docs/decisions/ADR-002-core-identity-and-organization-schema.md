@@ -1,49 +1,53 @@
 # ADR-002: Core Identity and Organization Schema
 
-- Status: **Proposed — not approved for migration**
+- Status: **Proposed schema implemented in feature branch; pending review and validation**
 - Date: 2026-12-31
-- Owner: Backend Lead / Database Owner
-- Source: Project Handbook v1.1, sections 6, 7, 9.6 and D-07, D-13 to D-16.
+- Source: Project Handbook v1.1 and owner decisions recorded 2026-12-31.
 
-## Context
+## Approved owner decisions
 
-The application is multi-tenant. A user may belong to multiple organizations. Authentication identity, application user, organization membership, employee profile and position assignment are separate concepts. The current Prisma schema is empty apart from generator and PostgreSQL datasource configuration.
+1. Every application user receives a globally unique username. CEO/Admin still authenticate with email + password; Member uses username + system-issued temporary password.
+2. Do not duplicate employment status. Organization membership status is the access/employment lifecycle for this foundation: INVITED, ACTIVE, SUSPENDED, LEFT.
+3. Multiple CEO memberships are allowed in one organization. CEO is a membership-level role, not a singleton organization column.
+4. Draft lifecycle enums are adopted for review:
+   - Department: ACTIVE, ARCHIVED.
+   - Position: ACTIVE, INACTIVE, ARCHIVED.
+   - PositionAssignment: ACTIVE, ENDED, CANCELLED.
 
-## Proposed decision
+## Schema
 
-Adopt the seven foundation entities documented in `docs/database/data-dictionary-foundation.md`:
-
-1. Organization
-2. User
-3. OrganizationMember
-4. EmployeeProfile
-5. Department
-6. Position
-7. PositionAssignment
-
+Seven entities: Organization, User, OrganizationMember, EmployeeProfile, Department, Position, PositionAssignment.
 Use UUID IDs, snake_case physical names, UTC timestamptz columns, explicit tenant ownership and organization-safe relationships.
 
-## Constraints
+## Constraints and invariants
 
-- User may have multiple organization memberships (D-07).
+- A user may have multiple organization memberships.
 - Unique membership per organization/user.
-- Username globally unique after normalization.
-- Employee number unique within an organization.
+- Every User has a globally unique normalized username (3–32 lowercase ASCII letters/digits/dot/underscore/hyphen; first character alphanumeric).
+- Email is optional at application profile level but unique when present; CEO/Admin sign in with email.
+- Employee number is unique within an organization.
 - Employee profile is one-to-one with an organization membership.
-- System roles are CEO, ADMIN, MEMBER and are independent of job positions.
+- System roles are CEO, ADMIN, MEMBER and independent of job positions.
 - Membership lifecycle is INVITED, ACTIVE, SUSPENDED, LEFT.
-- LEFT preserves historical records and closes current position assignment.
+- LEFT preserves historical records and closes the current position assignment.
+- One ACTIVE position assignment per member per organization; history remains in ended/cancelled rows.
 - No credential/password fields in application tables.
+- Cross-organization relations are prevented with composite foreign keys.
 
-## Open questions before migration
+## Implementation notes
 
-1. Is `users.username` nullable for CEO/Admin identities, or will all users receive usernames while only Member uses them for sign-in?
-2. Should `employee_profiles.employment_status` be removed because membership status already carries INVITED/ACTIVE/SUSPENDED/LEFT, or is it intended to represent a separate HR employment state?
-3. What are the allowed `department.status`, `position.status`, and `position_assignment.status` values?
-4. Does CEO always belong to one organization only, or can a CEO user have multiple memberships under D-07?
-5. Should username be stored in `users` (as dictionary states) or a separate credential-identifier table to support future sign-in methods?
-6. What exact rules govern username characters, normalization, length, and reset?
+- apps/api/prisma/schema.prisma defines the seven Prisma models and canonical enum types.
+- apps/api/prisma/migrations/20261231100000_core_identity_foundation/migration.sql adds PostgreSQL checks, a partial unique index for one active assignment, composite foreign keys and RLS.
+- Direct browser access to these tables is intentionally revoked; NestJS is the trusted application access boundary.
+- CEO/Admin count is intentionally unconstrained above one; no unique partial index on CEO role is added.
 
-## Consequences
+## Validation still required before applying to any shared database
 
-No Prisma migration should be generated until the above questions are resolved and the permission matrix is reviewed. This prevents irreversible schema assumptions and conflicting lifecycle state.
+- Run Prisma 7 schema validation and client generation in the actual repository environment.
+- Apply migration to an isolated development database and verify all seven tables, indexes, checks, FKs and RLS.
+- Run cross-tenant integrity tests and verify the trusted NestJS DB connection still has required access.
+- Review OrganizationStatus values against the complete handbook lifecycle.
+- Confirm username format/length and email verification policy with product owner.
+- Verify migration SQL and Prisma schema remain in sync.
+
+No production migration has been applied.
