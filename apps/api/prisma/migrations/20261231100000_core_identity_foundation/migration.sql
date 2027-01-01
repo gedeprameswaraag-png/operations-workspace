@@ -26,6 +26,7 @@ CREATE TABLE "users" (
   "username" VARCHAR(32) NOT NULL,
   "email" VARCHAR(320),
   "full_name" VARCHAR(160) NOT NULL,
+  "must_change_password" BOOLEAN NOT NULL DEFAULT FALSE,
   "avatar_path" VARCHAR(512),
   "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updated_at" TIMESTAMPTZ(6) NOT NULL,
@@ -63,6 +64,7 @@ CREATE TABLE "departments" (
   "id" UUID NOT NULL DEFAULT gen_random_uuid(),
   "organization_id" UUID NOT NULL,
   "name" VARCHAR(120) NOT NULL,
+  "normalized_name" VARCHAR(120) NOT NULL,
   "description" TEXT,
   "sort_order" INTEGER NOT NULL DEFAULT 0,
   "status" "DepartmentStatus" NOT NULL DEFAULT 'ACTIVE',
@@ -76,6 +78,7 @@ CREATE TABLE "positions" (
   "organization_id" UUID NOT NULL,
   "department_id" UUID,
   "name" VARCHAR(120) NOT NULL,
+  "normalized_name" VARCHAR(120) NOT NULL,
   "description" TEXT,
   "capacity" INTEGER,
   "status" "PositionStatus" NOT NULL DEFAULT 'ACTIVE',
@@ -110,13 +113,17 @@ CREATE UNIQUE INDEX "organization_members_organization_id_user_id_key" ON "organ
 CREATE UNIQUE INDEX "organization_members_id_organization_id_key" ON "organization_members"("id", "organization_id");
 CREATE INDEX "organization_members_user_id_status_idx" ON "organization_members"("user_id", "status");
 CREATE INDEX "organization_members_organization_id_status_system_role_idx" ON "organization_members"("organization_id", "status", "system_role");
-CREATE UNIQUE INDEX "employee_profiles_member_id_key" ON "employee_profiles"("member_id");
-CREATE UNIQUE INDEX "employee_profiles_organization_id_employee_number_key" ON "employee_profiles"("organization_id", "employee_number");
+
+CREATE UNIQUE INDEX "employee_profiles_member_id_organization_id_key"
+  ON "employee_profiles"("member_id", "organization_id");
+
+CREATE UNIQUE INDEX "employee_profiles_organization_id_employee_number_key"
+  ON "employee_profiles"("organization_id", "employee_number");
 CREATE INDEX "employee_profiles_organization_id_full_name_idx" ON "employee_profiles"("organization_id", "full_name");
-CREATE UNIQUE INDEX "departments_organization_id_name_key" ON "departments"("organization_id", "name");
+CREATE UNIQUE INDEX "departments_organization_id_normalized_name_key" ON "departments"("organization_id", "normalized_name");
 CREATE UNIQUE INDEX "departments_id_organization_id_key" ON "departments"("id", "organization_id");
 CREATE INDEX "departments_organization_id_status_sort_order_idx" ON "departments"("organization_id", "status", "sort_order");
-CREATE UNIQUE INDEX "positions_organization_id_name_key" ON "positions"("organization_id", "name");
+CREATE UNIQUE INDEX "positions_organization_id_normalized_name_key" ON "positions"("organization_id", "normalized_name");
 CREATE UNIQUE INDEX "positions_id_organization_id_key" ON "positions"("id", "organization_id");
 CREATE INDEX "positions_organization_id_status_idx" ON "positions"("organization_id", "status");
 CREATE INDEX "positions_department_id_organization_id_idx" ON "positions"("department_id", "organization_id");
@@ -169,6 +176,19 @@ ALTER TABLE "employee_profiles" ADD CONSTRAINT "employee_profiles_employee_numbe
   CHECK (length(trim("employee_number")) > 0);
 ALTER TABLE "positions" ADD CONSTRAINT "positions_capacity_check"
   CHECK ("capacity" IS NULL OR "capacity" >= 0);
+
+-- Validate Department and Position names.
+ALTER TABLE "departments"
+  ADD CONSTRAINT "departments_name_not_blank_check"
+  CHECK (length(btrim("name")) > 0),
+  ADD CONSTRAINT "departments_normalized_name_check"
+  CHECK ("normalized_name" = lower(btrim("name")));
+
+ALTER TABLE "positions"
+  ADD CONSTRAINT "positions_name_not_blank_check"
+  CHECK (length(btrim("name")) > 0),
+  ADD CONSTRAINT "positions_normalized_name_check"
+  CHECK ("normalized_name" = lower(btrim("name")));
 
 -- Application data is private. The trusted NestJS server connects through its
 -- server-side database credentials. No direct browser role gets table grants.

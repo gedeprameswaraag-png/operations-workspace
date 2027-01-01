@@ -46,48 +46,49 @@ enum PositionAssignmentStatus {
 }
 
 model Organization {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  name               String                 @db.VarChar(160)
-  slug               String                 @unique @db.VarChar(80)
-  timezone           String                 @default("Asia/Jakarta") @db.VarChar(64)
-  status             OrganizationStatus     @default(DRAFT)
-  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
-  members            OrganizationMember[]
-  employeeProfiles   EmployeeProfile[]
-  departments        Department[]
-  positions          Position[]
+  id                  String               @id @default(uuid()) @db.Uuid
+  name                String               @db.VarChar(160)
+  slug                String               @unique @db.VarChar(80)
+  timezone            String               @default("Asia/Jakarta") @db.VarChar(64)
+  status              OrganizationStatus   @default(DRAFT)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  members             OrganizationMember[]
+  employeeProfiles    EmployeeProfile[]
+  departments         Department[]
+  positions           Position[]
   positionAssignments PositionAssignment[]
 
   @@map("organizations")
 }
 
 model User {
-  id             String               @id @default(uuid()) @db.Uuid
-  authProviderId String               @unique @map("auth_provider_id") @db.Uuid
-  username       String               @unique @db.VarChar(32)
-  email          String?              @unique @db.VarChar(320)
-  fullName       String               @map("full_name") @db.VarChar(160)
-  avatarPath     String?              @map("avatar_path") @db.VarChar(512)
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  memberships    OrganizationMember[]
+  id                 String               @id @default(uuid()) @db.Uuid
+  authProviderId     String               @unique @map("auth_provider_id") @db.Uuid
+  username           String               @unique @db.VarChar(32)
+  email              String?              @unique @db.VarChar(320)
+  fullName           String               @map("full_name") @db.VarChar(160)
+  mustChangePassword Boolean              @default(false) @map("must_change_password")
+  avatarPath         String?              @map("avatar_path") @db.VarChar(512)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships        OrganizationMember[]
 
   @@map("users")
 }
 
 model OrganizationMember {
-  id             String             @id @default(uuid()) @db.Uuid
-  organizationId String             @map("organization_id") @db.Uuid
-  userId         String             @map("user_id") @db.Uuid
-  systemRole     SystemRole         @map("system_role")
-  status         MemberStatus       @default(INVITED)
-  joinedAt       DateTime?          @map("joined_at") @db.Timestamptz(6)
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  user           User               @relation(fields: [userId], references: [id], onDelete: Restrict)
-  employeeProfile EmployeeProfile?
+  id                  String               @id @default(uuid()) @db.Uuid
+  organizationId      String               @map("organization_id") @db.Uuid
+  userId              String               @map("user_id") @db.Uuid
+  systemRole          SystemRole           @map("system_role")
+  status              MemberStatus         @default(INVITED)
+  joinedAt            DateTime?            @map("joined_at") @db.Timestamptz(6)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  employeeProfile     EmployeeProfile?
   positionAssignments PositionAssignment[]
 
   @@unique([organizationId, userId])
@@ -100,7 +101,7 @@ model OrganizationMember {
 model EmployeeProfile {
   id             String             @id @default(uuid()) @db.Uuid
   organizationId String             @map("organization_id") @db.Uuid
-  memberId       String             @unique @map("member_id") @db.Uuid
+  memberId       String             @map("member_id") @db.Uuid
   employeeNumber String             @map("employee_number") @db.VarChar(40)
   fullName       String             @map("full_name") @db.VarChar(160)
   dateOfBirth    DateTime?          @map("date_of_birth") @db.Date
@@ -112,6 +113,7 @@ model EmployeeProfile {
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   member         OrganizationMember @relation(fields: [memberId, organizationId], references: [id, organizationId], onDelete: Restrict)
 
+  @@unique([memberId, organizationId])
   @@unique([organizationId, employeeNumber])
   @@index([organizationId, fullName])
   @@map("employee_profiles")
@@ -128,28 +130,30 @@ model Department {
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   positions      Position[]
+  normalizedName String           @map("normalized_name") @db.VarChar(120)
 
-  @@unique([organizationId, name])
+  @@unique([organizationId, normalizedName])
   @@unique([id, organizationId])
   @@index([organizationId, status, sortOrder])
   @@map("departments")
 }
 
 model Position {
-  id             String         @id @default(uuid()) @db.Uuid
-  organizationId String         @map("organization_id") @db.Uuid
-  departmentId   String?        @map("department_id") @db.Uuid
-  name           String         @db.VarChar(120)
-  description    String?        @db.Text
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  departmentId   String?              @map("department_id") @db.Uuid
+  name           String               @db.VarChar(120)
+  description    String?              @db.Text
   capacity       Int?
-  status         PositionStatus @default(ACTIVE)
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  department     Department?    @relation(fields: [departmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  status         PositionStatus       @default(ACTIVE)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  department     Department?          @relation(fields: [departmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
   assignments    PositionAssignment[]
+  normalizedName String               @map("normalized_name") @db.VarChar(120)
 
-  @@unique([organizationId, name])
+  @@unique([organizationId, normalizedName])
   @@unique([id, organizationId])
   @@index([organizationId, status])
   @@index([departmentId, organizationId])

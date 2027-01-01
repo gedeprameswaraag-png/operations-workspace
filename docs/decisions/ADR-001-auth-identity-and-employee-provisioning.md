@@ -1,6 +1,7 @@
 # ADR-001: Authentication Identity and Employee Provisioning
 
-- Status: **Proposed for team approval**
+- Status: **Accepted by Product Owner; pending team approval and implementation validation**
+
 - Date: 2026-12-31
 - Owner: Backend Lead / Product Owner
 - Source: Project Handbook v1.1, sections 4, 7, 9.6, 11, 14.1 and decisions D-13 to D-16.
@@ -26,6 +27,24 @@ Supabase Auth password sign-in accepts email/phone identifiers, so employee user
 7. Every private NestJS request verifies the Supabase JWT and then checks current active membership in PostgreSQL. A valid JWT alone does not grant organization access.
 8. NestJS is the only trusted provisioning boundary and is the only runtime allowed to use the Supabase service-role key. Never persist plaintext passwords or password hashes in application tables.
 9. No public employee self-registration endpoint is provided.
+10. Employee account provisioning uses Supabase Auth as the
+    credential provider. NestJS creates the Auth identity
+    server-side using the service-role key, then persists the
+    corresponding application User, OrganizationMember,
+    EmployeeProfile and initial PositionAssignment records.
+11. Because Supabase Auth and the application database do not
+    share a transaction, provisioning must be implemented as
+    a recoverable workflow with compensation, retry safety
+    and reconciliation for partial failures.
+12. Employee accounts created through provisioning must set
+    `must_change_password = true`. The application blocks
+    normal workspace access until the temporary password
+    has been changed successfully.
+
+13. The application database does not use a foreign key from
+    `users.auth_provider_id` to Supabase `auth.users`.
+    NestJS owns identity synchronization, retry handling,
+    compensation and reconciliation.
 
 ## Required domain records
 

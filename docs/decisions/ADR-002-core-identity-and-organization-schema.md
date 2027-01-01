@@ -31,8 +31,21 @@ Use UUID IDs, snake_case physical names, UTC timestamptz columns, explicit tenan
 - Membership lifecycle is INVITED, ACTIVE, SUSPENDED, LEFT.
 - LEFT preserves historical records and closes the current position assignment.
 - One ACTIVE position assignment per member per organization; history remains in ended/cancelled rows.
-- No credential/password fields in application tables.
+- No plaintext passwords or password hashes are stored in
+  application tables. The `must_change_password` field only
+  tracks the temporary-password lifecycle.
 - Cross-organization relations are prevented with composite foreign keys.
+- Department and Position names are case-insensitive within
+  an organization through a canonical `normalized_name`.
+  Display names preserve their original casing.
+- `normalized_name` must equal `lower(btrim(name))`, enforced
+  by database check constraints.
+- EmployeeProfile is one-to-one with OrganizationMember
+  through the composite key `(member_id, organization_id)`.
+- `auth_provider_id` is unique but intentionally has no
+  foreign key to Supabase Auth.
+- Employee provisioning explicitly sets
+  `users.must_change_password = true`.
 
 ## Implementation notes
 
@@ -40,6 +53,12 @@ Use UUID IDs, snake_case physical names, UTC timestamptz columns, explicit tenan
 - apps/api/prisma/migrations/20261231100000_core_identity_foundation/migration.sql adds PostgreSQL checks, a partial unique index for one active assignment, composite foreign keys and RLS.
 - Direct browser access to these tables is intentionally revoked; NestJS is the trusted application access boundary.
 - CEO/Admin count is intentionally unconstrained above one; no unique partial index on CEO role is added.
+- NestJS runtime database credentials are a planned
+  backend-only access mechanism. The migration connection
+  currently uses the Supabase `postgres` role.
+- Runtime role provisioning and its grants/policies are
+  implementation tasks; no runtime role is created by this
+  foundation migration.
 
 ## Validation still required before applying to any shared database
 
