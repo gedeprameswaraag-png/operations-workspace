@@ -1,22 +1,25 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-describe('AppController', () => {
-  let appController: AppController;
+import { HealthController } from './modules/health/health.controller.js';
+import { HealthService } from './modules/health/health.service.js';
+
+describe('HealthController', () => {
+  let healthController: HealthController;
 
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
-      controllers: [AppController],
-      providers: [AppService],
+      controllers: [HealthController],
+      providers: [HealthService],
     }).compile();
 
-    appController = app.get<AppController>(AppController);
+    healthController = app.get<HealthController>(HealthController);
   });
 
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
-    });
+  it('returns ok health payload for operations-workspace-api', () => {
+    const result = healthController.checkHealth();
+    expect(result.status).toBe('ok');
+    expect(result.service).toBe('operations-workspace-api');
+    expect(typeof result.timestamp).toBe('string');
   });
 });
