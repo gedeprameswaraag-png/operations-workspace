@@ -14,6 +14,9 @@ export const envValidationSchema = Joi.object({
   SUPABASE_URL: Joi.string().allow('').default(''),
   SUPABASE_ANON_KEY: Joi.string().allow('').default(''),
   SUPABASE_SERVICE_ROLE_KEY: Joi.string().allow('').default(''),
+  SUPABASE_JWKS_URL: Joi.string().allow('').default(''),
+  SUPABASE_JWT_ISSUER: Joi.string().allow('').default(''),
+  SUPABASE_JWT_AUDIENCE: Joi.string().allow('').default('authenticated'),
 
   OPENAI_API_KEY: Joi.string().allow('').default(''),
 
