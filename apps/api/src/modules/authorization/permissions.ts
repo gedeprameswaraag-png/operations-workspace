@@ -1,0 +1,67 @@
+import type { SystemRole } from '../../generated/prisma/client.js';
+
+/**
+ * Canonical baseline permissions aligned with
+ * `docs/security/permission-matrix-foundation.md` and Handbook v1.1.
+ */
+export const PERMISSIONS = {
+  ORGANIZATION_VIEW: 'organization:view',
+  STRUCTURE_DRAFT_MANAGE: 'structure:draft:manage',
+  STRUCTURE_APPROVE: 'structure:approve',
+  MEMBER_MANAGE: 'member:manage',
+  EMPLOYEE_CREATE: 'employee:create',
+  EMPLOYEE_READ: 'employee:read',
+  EMPLOYEE_UPDATE: 'employee:update',
+  EMPLOYEE_MANAGE_LIFECYCLE: 'employee:lifecycle:manage',
+  MEETING_MANAGE: 'meeting:manage',
+  TASK_APPROVE_DISTRIBUTION: 'task:approve-distribution',
+  TASK_READ_OWN: 'task:read:own',
+  TASK_UPDATE_OWN: 'task:update:own',
+  TASK_SUBMIT_EVIDENCE: 'task:submit-evidence',
+  TASK_REPORT_BLOCKER: 'task:report-blocker',
+  AUDIT_LOG_READ: 'audit-log:read',
+} as const;
+
+export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const ROLE_PERMISSIONS: Readonly<Record<SystemRole, readonly Permission[]>> =
+  {
+    CEO: [
+      PERMISSIONS.ORGANIZATION_VIEW,
+      PERMISSIONS.STRUCTURE_DRAFT_MANAGE,
+      PERMISSIONS.STRUCTURE_APPROVE,
+      PERMISSIONS.MEMBER_MANAGE,
+      PERMISSIONS.EMPLOYEE_CREATE,
+      PERMISSIONS.EMPLOYEE_READ,
+      PERMISSIONS.EMPLOYEE_UPDATE,
+      PERMISSIONS.EMPLOYEE_MANAGE_LIFECYCLE,
+      PERMISSIONS.MEETING_MANAGE,
+      PERMISSIONS.TASK_APPROVE_DISTRIBUTION,
+      PERMISSIONS.TASK_READ_OWN,
+      PERMISSIONS.TASK_UPDATE_OWN,
+      PERMISSIONS.TASK_SUBMIT_EVIDENCE,
+      PERMISSIONS.TASK_REPORT_BLOCKER,
+      PERMISSIONS.AUDIT_LOG_READ,
+    ],
+    ADMIN: [
+      PERMISSIONS.ORGANIZATION_VIEW,
+      PERMISSIONS.STRUCTURE_DRAFT_MANAGE,
+      PERMISSIONS.MEMBER_MANAGE,
+      PERMISSIONS.EMPLOYEE_CREATE,
+      PERMISSIONS.EMPLOYEE_READ,
+      PERMISSIONS.EMPLOYEE_UPDATE,
+      PERMISSIONS.EMPLOYEE_MANAGE_LIFECYCLE,
+      PERMISSIONS.MEETING_MANAGE,
+      PERMISSIONS.TASK_READ_OWN,
+      PERMISSIONS.TASK_UPDATE_OWN,
+      PERMISSIONS.TASK_SUBMIT_EVIDENCE,
+      PERMISSIONS.TASK_REPORT_BLOCKER,
+    ],
+    MEMBER: [
+      PERMISSIONS.ORGANIZATION_VIEW,
+      PERMISSIONS.TASK_READ_OWN,
+      PERMISSIONS.TASK_UPDATE_OWN,
+      PERMISSIONS.TASK_SUBMIT_EVIDENCE,
+      PERMISSIONS.TASK_REPORT_BLOCKER,
+    ],
+  };
