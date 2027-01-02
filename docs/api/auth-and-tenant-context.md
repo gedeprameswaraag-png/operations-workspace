@@ -4,6 +4,17 @@ Status: Proposed baseline; finalize alongside ADR-001 and the permission matrix.
 
 Base path: `/api/v1`
 
+## Identity & Profile Endpoints (Decision: Option 1)
+
+Authentication identity is explicitly separated from tenant-scoped application profile:
+
+| Endpoint | Responsibility | Database access |
+|---|---|---|
+| `GET /api/v1/auth/me` | Returns verified identity claims from the Supabase Auth JWT (`membershipVerified: false`). | No |
+| `GET /api/v1/me` | Returns application user profile, active organization context, membership status, and permissions (aligned with Handbook v1.1 section 8.2). | Yes |
+
+Rationale: keeps `auth/me` lightweight for verifying authentication state while `me` serves as the authoritative tenant-scoped identity endpoint.
+
 ## Authentication flows
 
 ### CEO/Admin — standard email/password
