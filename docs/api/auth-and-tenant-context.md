@@ -15,6 +15,20 @@ Authentication identity is explicitly separated from tenant-scoped application p
 
 Rationale: keeps `auth/me` lightweight for verifying authentication state while `me` serves as the authoritative tenant-scoped identity endpoint.
 
+### Implemented Backend Foundation Endpoints
+
+| Endpoint | Guards / Header | Permission | Notes |
+|---|---|---|---|
+| `GET /api/v1/health` | Public | None | Service health check. |
+| `GET /api/v1/auth/me` | `SupabaseAuthGuard` | Authenticated JWT | JWT identity claims only (`membershipVerified: false`). |
+| `POST /api/v1/auth/employee/login` | Public | None | Username + password login via Supabase Auth; never returns mapped email. |
+| `POST /api/v1/auth/employee/change-password` | `SupabaseAuthGuard` | Authenticated JWT | Updates Supabase Auth password first, then clears `must_change_password`. |
+| `POST /api/v1/auth/logout` | `SupabaseAuthGuard` | Authenticated JWT | Revokes current access token via Supabase Auth logout endpoint. |
+| `GET /api/v1/me` | `SupabaseAuthGuard` (+ optional `X-Organization-Id`) | Authenticated JWT | User profile, memberships, active org context (if header supplied), permissions. |
+| `POST /api/v1/employees` | `SupabaseAuthGuard`, `OrganizationContextGuard`, `PermissionGuard` | `employee:create` | Creates Supabase Auth identity + User + Member + EmployeeProfile (+ optional PositionAssignment) with compensation on DB failure. |
+| `GET /api/v1/employees` | `SupabaseAuthGuard`, `OrganizationContextGuard`, `PermissionGuard` | `employee:read` | Lists employees scoped strictly to `X-Organization-Id`. |
+| `GET /api/v1/employees/:id` | `SupabaseAuthGuard`, `OrganizationContextGuard`, `PermissionGuard` | `employee:read` | Fetches single employee scoped strictly to `X-Organization-Id`. |
+
 ## Authentication flows
 
 ### CEO/Admin — standard email/password
