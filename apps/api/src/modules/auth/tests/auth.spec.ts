@@ -16,8 +16,9 @@ import {
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { PrismaService } from '../../../database/prisma.service.js';
 import { AuthModule } from '../auth.module.js';
 
 function base64UrlEncode(input: Buffer | string): string {
@@ -99,6 +100,13 @@ describe('AuthModule (ES256 JWKS)', () => {
       .useValue({
         get: <T>(key: string, defaultValue?: T): T =>
           (key in configValues ? configValues[key] : defaultValue) as T,
+      })
+      .overrideProvider(PrismaService)
+      .useValue({
+        user: {
+          findUnique: vi.fn(),
+          update: vi.fn(),
+        },
       })
       .compile();
 
