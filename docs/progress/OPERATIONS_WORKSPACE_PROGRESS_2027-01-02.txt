@@ -1,0 +1,69 @@
+OPERATIONS WORKSPACE
+CATATAN PROGRES IMPLEMENTASI
+Berdasarkan Dokumen Induk Tim v1.1 dan riwayat percakapan/tutorial
+Tanggal pencatatan: 2 Januari 2027
+
+======================================================================
+1. STATUS RINGKAS TERKINI (UPDATE 2 JANUARI 2027)
+======================================================================
+
+Repository: ~/Projects/Web/operations-workspace
+Branch aktif: feat/database-schema-v1
+Database Production: BELUM menerima migration (tidak disentuh).
+
+Area yang sudah selesai / terbukti:
+- Monorepo (apps/web, apps/api, packages/shared) dan workspace pnpm.
+- NestJS bootstrap, ConfigModule global, Joi validation, CORS,
+  global prefix /api, URI versioning v1, global ValidationPipe.
+- HealthModule (GET /api/v1/health).
+- Prisma schema core identity foundation (7 model, 6 enum) divalidasi
+  dan Prisma Client sudah di-generate ke src/generated/prisma/.
+- File migration core identity foundation + RLS + REVOKE ALL sudah ada.
+- ADR-001 dan ADR-002 tersedia di docs/decisions/.
+- Supabase NestJS bridge lokal (apps/api/src/lib/supabase.guard.ts).
+- Supabase JWT signing key ES256 terverifikasi via JWKS.
+- [BARU] Auth Foundation (verifikasi JWT ES256 via JWKS):
+  * apps/api/src/config/configuration.ts & env.validation.ts
+    (menambahkan SUPABASE_JWKS_URL, SUPABASE_JWT_ISSUER,
+    SUPABASE_JWT_AUDIENCE opsional; default otomatis dari SUPABASE_URL
+    dan audience 'authenticated').
+  * apps/api/src/modules/auth/auth.types.ts
+  * apps/api/src/modules/auth/guards/supabase-auth.guard.ts
+    (menggunakan toNestGuard() + withRequiredClaims()).
+  * apps/api/src/modules/auth/decorators/current-user.decorator.ts
+  * apps/api/src/modules/auth/auth.service.ts
+  * apps/api/src/modules/auth/auth.controller.ts (GET /api/v1/auth/me)
+  * apps/api/src/modules/auth/auth.module.ts (diimpor di AppModule)
+  * apps/api/src/modules/auth/tests/auth.spec.ts (7/7 test ES256 lulus)
+- Verifikasi terbaru:
+  * vitest run src/modules/auth/tests/auth.spec.ts -> 7 passed (7)
+  * nest build -> 0 errors
+  * oxlint --type-aware (auth, config, app.module.ts) -> 0 warnings, 0 errors
+
+Belum dikerjakan (tahap berikutnya):
+- Tahap B: Database access & membership authorization
+  * PrismaModule / PrismaService untuk NestJS.
+  * Strategi runtime DB role least-privilege.
+  * Lookup User & OrganizationMember via PostgreSQL/Prisma.
+  * Active organization selection, validasi tenant, dan RBAC guard.
+  * Test akses lintas tenant dan membership SUSPENDED/LEFT.
+  * Rekonsiliasi path endpoint: GET /api/v1/auth/me (identitas JWT)
+    vs GET /api/v1/me (profil + org aktif + permission di Dokumen Induk Bab 8.2).
+- Tahap C: Employee provisioning, username resolver, dan lifecycle.
+- Tahap D: Organization, Department, Position, PositionAssignment.
+- Tahap E: Meetings & Minutes.
+- Tahap F: AI Orchestrator, Tasks, Approvals, Calendar, Notifications.
+- Tahap G: Hardening, E2E/security tests, CI/CD, dan release.
+
+Catatan temuan gap vs Dokumen Induk v1.1:
+- apps/api/src/app.controller.spec.ts dan apps/api/test/app.e2e-spec.ts
+  masih mengimpor app.controller.js / app.service.js yang sudah tidak ada.
+- apps/web menggunakan root app/ (belum memakai src/app/, src/features/, dst).
+- packages/shared/ kosong (di Dokumen Induk tertulis packages/contracts/).
+- Tabel DB baru 7 dari 22 tabel inti (wajar untuk tahap Foundation).
+- employee_profiles belum memiliki kolom employment_status karena status
+  menggunakan organization_members.status sebagai single source of truth.
+- Folder docs/product/, docs/qa/test-plan.md, docs/api/openapi.yaml,
+  infra/, dan .github/workflows/ belum tersedia.
+- envFilePath di AppModule tertulis 'apps/api/.env' (berfungsi jika cwd
+  adalah root monorepo; perlu diperhatikan jika dijalankan dari apps/api).
